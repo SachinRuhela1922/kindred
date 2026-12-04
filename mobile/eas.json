@@ -11,7 +11,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://kindred-backend-dpci.onrender.com"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "android": {
@@ -19,7 +20,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://kindred-backend-dpci.onrender.com"
-      }
+      },
+      "channel": "production"
     }
   }
 }

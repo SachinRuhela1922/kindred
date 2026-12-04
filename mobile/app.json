@@ -67,6 +67,19 @@
         {
           "locationWhenInUsePermission": "Kindred uses your location to show people near you and how far away they are."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "useLegacyPackaging": true
+          }
+        }
       ]
     ],
     "scheme": "kindred",
@@ -81,6 +94,14 @@
         "projectId": "1438df4b-bae4-4f2f-8f3c-133c23873344"
       }
     },
-    "owner": "sachin_dev_tosa"
+    "owner": "sachin_dev_tosa",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/1438df4b-bae4-4f2f-8f3c-133c23873344",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

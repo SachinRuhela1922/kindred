@@ -13,9 +13,13 @@ import { keepOffline, readOffline, saveOffline, setOffline } from './offline';
  */
 const PROXY_PATH = '/_backend';
 
+// Hosted backend (Render). Used by the installed app (APK) and by over-the-air updates.
+const PROD_API = 'https://kindred-backend-dpci.onrender.com';
+
 function resolve() {
-  if (process.env.EXPO_PUBLIC_API_URL) {
-    return { base: process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, ''), socketPath: '/socket.io' };
+  const hosted = process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? '' : PROD_API);
+  if (hosted) {
+    return { base: hosted.replace(/\/$/, ''), socketPath: '/socket.io' };
   }
   const hostUri = Constants.expoConfig?.hostUri; // "192.168.1.8:8081" or "abc-8081.exp.direct"
   let origin;

@@ -5,8 +5,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CallProvider } from '../src/calls';
 import { SessionProvider } from '../src/session';
 import { C } from '../src/theme';
+import { useAutoUpdate } from '../src/updater';
 
 export default function RootLayout() {
+  useAutoUpdate();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
