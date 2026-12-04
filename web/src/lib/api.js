@@ -1,3 +1,7 @@
+// Realtime (Socket.io) server. Empty in dev (Vite proxies it); on Vercel it points at the Render backend,
+// because Vercel rewrites can't carry WebSockets. REST calls stay relative (/api is rewritten by vercel.json).
+export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
+
 export const TOKEN_KEY = 'dating:token';
 export const EMAIL_KEY = 'dating:email';
 export const ADMIN_KEY = 'dating:adminToken';

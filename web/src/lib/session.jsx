@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { toast } from 'sonner';
-import { api, EMAIL_KEY, onAuthLost, TOKEN_KEY } from './api.js';
+import { api, EMAIL_KEY, onAuthLost, SOCKET_URL, TOKEN_KEY } from './api.js';
 
 const SessionCtx = createContext(null);
 export const useSession = () => useContext(SessionCtx);
@@ -127,7 +127,7 @@ export function SessionProvider({ children }) {
   const hasProfile = !!profile;
   useEffect(() => {
     if (!email || !hasProfile) return;
-    const s = io({ auth: { token: localStorage.getItem(TOKEN_KEY), active: !document.hidden } });
+    const s = io(SOCKET_URL, { auth: { token: localStorage.getItem(TOKEN_KEY), active: !document.hidden } });
     setSocket(s);
     const go = (path) => navRef.current(path);
 

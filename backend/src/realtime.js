@@ -48,7 +48,8 @@ async function finishCall(callId, status) {
 
 export function initRealtime(server) {
   io = new Server(server, {
-    cors: { origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' },
+    // CLIENT_ORIGIN may list several sites, comma-separated (e.g. the Vercel URL and localhost)
+    cors: { origin: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean) },
     maxHttpBufferSize: 1e6,
   });
   setIo(io);

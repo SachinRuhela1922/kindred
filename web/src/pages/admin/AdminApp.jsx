@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { ADMIN_KEY, adminApi } from '@/lib/api';
+import { ADMIN_KEY, adminApi, SOCKET_URL } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import Overview from './Overview';
 import AdminUsers from './Users';
@@ -163,7 +163,7 @@ export default function AdminApp() {
         .then(setCounts)
         .catch((err) => err.status === 401 && (localStorage.removeItem(ADMIN_KEY), setAuthed(false)));
     loadCounts();
-    const s = io({ auth: { adminToken: localStorage.getItem(ADMIN_KEY) } });
+    const s = io(SOCKET_URL, { auth: { adminToken: localStorage.getItem(ADMIN_KEY) } });
     s.on('admin:update', (ev) => {
       setLive((l) => ({ tick: l.tick + 1, last: ev }));
       if (['report', 'verification', 'ticket'].includes(ev.kind)) loadCounts();

@@ -18,6 +18,8 @@ const PORT = process.env.PORT || 4000;
 
 const app = express();
 app.disable('x-powered-by');
+// Behind Render's / Vercel's proxy: use the real client IP (rate limits, logs)
+app.set('trust proxy', 1);
 app.use(
   helmet({
     contentSecurityPolicy: {
