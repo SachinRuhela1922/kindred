@@ -75,6 +75,7 @@ if (fs.existsSync(clientDist)) {
 
 app.use((err, _req, res, _next) => {
   console.error(err);
+  if (err.expose) return res.status(err.status).json({ error: err.message });
   res.status(500).json({ error: 'Server error' });
 });
 

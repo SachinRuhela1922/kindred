@@ -6,7 +6,7 @@ import { BadgeCheck, Bell, Clapperboard, Headphones, Heart, Megaphone, MessageCi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { io } from 'socket.io-client';
 import { api, authApi, getApiToken, setApiToken, setOnAuthLost, SOCKET_ORIGIN, SOCKET_PATH, storage } from './api';
-import { clearOffline, isOffline, onOfflineChange, setOffline, setOfflineUser } from './offline';
+import { clearOffline, isOffline, onOfflineChange, readOffline, setOffline, setOfflineUser } from './offline';
 import { appInForeground, onNotificationTap, registerPushToken, setupNotifications, showLocal, unregisterPushToken } from './notifications';
 import { C, R, shadowLg } from './theme';
 
@@ -95,12 +95,17 @@ export function SessionProvider({ children }) {
   const loadProfile = useCallback(async () => {
     setLoading(true);
     setNetError(null);
+    const saved = await readOffline('/me');
+    if (saved?.profile) {
+      setProfile(saved.profile);
+      setLoading(false);
+    }
     try {
       const r = await api('/me');
       setProfile(r.profile);
     } catch (err) {
       if (err.status === 403) setBlocked('banned');
-      else if (err.status === 0) setNetError(err.message);
+      else if (err.status === 0 && !saved?.profile) setNetError(err.message);
     } finally {
       setLoading(false);
     }

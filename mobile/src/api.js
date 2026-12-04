@@ -74,13 +74,14 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, auth = true } = {}) {
+export async function api(path, { method = 'GET', body, auth = true, timeout } = {}) {
   const isForm = body instanceof FormData;
   const cacheable = method === 'GET' && auth && keepOffline(path);
   let res;
   // Weak or no signal: don't wait forever for screens we have a saved copy of
-  const ctrl = cacheable && (await readOffline(path)) ? new AbortController() : null;
-  const timer = ctrl && setTimeout(() => ctrl.abort(), 8000);
+  const limit = cacheable && (await readOffline(path)) ? 8000 : timeout;
+  const ctrl = limit ? new AbortController() : null;
+  const timer = ctrl && setTimeout(() => ctrl.abort(), limit);
   try {
     res = await fetch(API_URL + '/api' + path, {
       signal: ctrl?.signal,
@@ -103,7 +104,7 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
       if (saved) return { ...saved, _offline: true };
     }
     if (/network|connect|timed? ?out|unreachable|refused|abort/i.test(msg)) {
-      throw new ApiError(`Can't reach the server (${API_URL}). Is your phone on the same Wi-Fi?`, 0);
+      throw new ApiError(__DEV__ ? `Can't reach the server (${API_URL}). Is your phone on the same Wi-Fi?` : "Can't reach the server. Check your internet and try again.", 0);
     }
     throw new ApiError(`Request failed: ${msg}`, -1);
   }
@@ -121,7 +122,8 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
 }
 
 /** Public auth endpoints: signup / verify / login / resend / forgot / reset / logout */
-export const authApi = (path, body) => api('/auth' + path, { method: 'POST', body, auth: path === '/logout' || path === '/push-token' });
+// 75 s leaves room for the free server to wake up (~50 s) without spinning forever
+export const authApi = (path, body) => api('/auth' + path, { method: 'POST', body, auth: path === '/logout' || path === '/push-token', timeout: 75000 });
 
 /**
  * Upload one picked asset (ImagePicker) to `/upload` (photo) or `/upload/video`.

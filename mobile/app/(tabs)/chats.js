@@ -9,6 +9,8 @@ import { useCalls } from '../../src/calls';
 import { StoriesBar } from '../../src/components/Stories';
 import { Avatar, Button, CountBadge, Empty, Header, IconButton, Input, Loader, Screen, Segmented, VerifiedBadge } from '../../src/components/ui';
 import { duration, timeAgo } from '../../src/format';
+import { prefetchChats } from '../../src/chatCache';
+import { readOffline } from '../../src/offline';
 import { useSession } from '../../src/session';
 import { C, R, T } from '../../src/theme';
 
@@ -77,13 +79,25 @@ export default function Chats() {
   const [q, setQ] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(() => api('/matches').then((r) => setMatches(r.matches)), []);
+  const load = useCallback(
+    () =>
+      api('/matches').then((r) => {
+        setMatches(r.matches);
+        if (!r._offline) prefetchChats(r.matches);
+      }),
+    []
+  );
+  // Saved copy first, so the list never waits for the network
+  useEffect(() => {
+    readOffline('/matches').then((r) => r && setMatches((cur) => cur || r.matches));
+    readOffline('/calls').then((r) => r && setCalls((cur) => cur || r.calls));
+  }, []);
   useFocusEffect(
     useCallback(() => {
-      load().catch(() => setMatches([]));
+      load().catch(() => setMatches((cur) => cur || []));
       api('/calls')
         .then((r) => setCalls(r.calls))
-        .catch(() => setCalls([]));
+        .catch(() => setCalls((cur) => cur || []));
     }, [load])
   );
   useEffect(() => {

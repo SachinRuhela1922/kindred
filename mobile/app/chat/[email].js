@@ -18,6 +18,26 @@ import { C, GRAD, R, T } from '../../src/theme';
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
+/** Messages still waiting to be sent go on top (list is newest first). */
+function withOutbox(list, box) {
+  const have = new Set(list.map((m) => m.clientId).filter(Boolean));
+  const waiting = box.filter((m) => !have.has(m.clientId)).reverse();
+  return [...waiting, ...list.filter((m) => !waiting.some((w) => w.id === m.id))];
+}
+
+/** Server's latest page + anything that arrived over the socket meanwhile + older ones already on screen. */
+function mergeMessages(shown, server) {
+  if (!server.length) return server;
+  const ids = new Set(server.map((m) => m.id));
+  const real = shown.filter((m) => !ids.has(m.id) && !String(m.id).startsWith('tmp-'));
+  const newer = real.filter((m) => m.createdAt > server[0].createdAt);
+  // Keep older ones only if the two lists overlap, otherwise there'd be a hole in the history
+  const overlaps = shown.some((m) => ids.has(m.id));
+  const older = overlaps ? real.filter((m) => m.createdAt < server.at(-1).createdAt) : [];
+  const failed = shown.filter((m) => m.failed);
+  return [...failed, ...newer, ...server, ...older];
+}
+
 function Bubble({ m, mine, showSeen }) {
   if (m.type === 'call') {
     const missed = m.call?.status === 'missed' || m.call?.status === 'rejected';
@@ -82,22 +102,46 @@ function Chat() {
   const inFlight = useRef(new Set());
   const [outboxReady, setOutboxReady] = useState(false);
 
+  // Show what's saved on the phone straight away, then refresh from the server in the background
   useEffect(() => {
-    api('/profiles/' + encodeURIComponent(other))
-      .then((r) => {
-        setPerson(r.profile);
-        setRelation(r.relation);
-      })
-      .catch((err) => toast(err.message, 'error'));
-    Promise.all([api(msgsPath).catch(() => null), readOffline(outboxKey)]).then(([r, box]) => {
-      outbox.current = Array.isArray(box) ? box : [];
-      const list = r ? r.messages.slice().reverse() : [];
-      const have = new Set(list.map((m) => m.clientId).filter(Boolean));
-      const waiting = outbox.current.filter((m) => !have.has(m.clientId)).reverse();
-      setMsgs([...waiting, ...list]);
-      setHasMore(!!r?.hasMore);
-      setOutboxReady(true);
+    let alive = true;
+    const profilePath = '/profiles/' + encodeURIComponent(other);
+    let fresh = false;
+    const showPerson = (r) => {
+      setPerson(r.profile);
+      if (r.relation) setRelation(r.relation);
+    };
+    readOffline(profilePath).then(async (saved) => {
+      // Never opened this profile before: the matches list already has the name and photo
+      const known = saved || { profile: (await readOffline('/matches'))?.matches.find((m) => m.profile.email === other)?.profile };
+      if (alive && !fresh && known.profile) showPerson(known);
     });
+    api(profilePath)
+      .then((r) => {
+        fresh = true;
+        if (alive) showPerson(r);
+      })
+      .catch((err) => alive && toast(err.message, 'error'));
+
+    (async () => {
+      const [saved, box] = await Promise.all([readOffline(msgsPath), readOffline(outboxKey)]);
+      if (!alive) return;
+      outbox.current = Array.isArray(box) ? box : [];
+      if (saved) {
+        setMsgs(withOutbox(saved.messages.slice().reverse(), outbox.current));
+        setHasMore(!!saved.hasMore);
+      }
+      setOutboxReady(true);
+      const r = await api(msgsPath).catch(() => null);
+      if (!alive) return;
+      if (!r || r._offline) return setMsgs((l) => l || withOutbox([], outbox.current));
+      const list = r.messages.slice().reverse();
+      setMsgs((l) => withOutbox(mergeMessages(l || [], list), outbox.current));
+      setHasMore(!!r.hasMore);
+    })();
+    return () => {
+      alive = false;
+    };
   }, [other, toast, msgsPath, outboxKey]);
 
   // Keep the latest messages saved on the phone, so this chat opens without internet
@@ -300,7 +344,7 @@ function Chat() {
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }} keyboardVerticalOffset={0}>
-        {!msgs || !person ? (
+        {!msgs || (!person && !msgs.length) ? (
           <Loader />
         ) : (
           <FlatList
@@ -313,7 +357,7 @@ function Chat() {
             keyboardShouldPersistTaps="handled"
             ListFooterComponent={loadingMore ? <ActivityIndicator color={C.primary} style={{ margin: 10 }} /> : null}
             ListEmptyComponent={
-              <View style={{ alignItems: 'center', padding: 30, gap: 12, transform: [{ scaleY: -1 }] }}>
+              !person ? null : <View style={{ alignItems: 'center', padding: 30, gap: 12, transform: [{ scaleY: -1 }] }}>
                 <Avatar uri={person.photos[0]?.url} name={person.name} size={110} ring />
                 <Text style={[T.h2, { textAlign: 'center' }]}>You matched with {person.name}!</Text>
                 <Text style={[T.muted, { textAlign: 'center' }]}>Say hi — break the ice with one of these:</Text>

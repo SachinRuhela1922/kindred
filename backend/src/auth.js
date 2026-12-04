@@ -94,8 +94,13 @@ export async function otpCooldown(email, purpose) {
 export async function issueOtp(email, purpose) {
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   await Otp.deleteMany({ email, purpose });
-  await Otp.create({ email, purpose, codeHash: otpHash(email, purpose, code), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) });
-  await sendOtpMail(email, purpose, code);
+  const otp = await Otp.create({ email, purpose, codeHash: otpHash(email, purpose, code), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) });
+  try {
+    await sendOtpMail(email, purpose, code);
+  } catch (err) {
+    await otp.deleteOne(); // nothing was delivered: a retry must not be blocked by the resend cooldown
+    throw err;
+  }
 }
 
 /** Returns null on success, or an error message. Each OTP allows limited attempts. */
@@ -119,6 +124,9 @@ export async function checkOtp(email, purpose, code) {
 }
 
 // ---------- Email ----------
+// Brevo's HTTPS API when BREVO_API_KEY is set (Render's free plan blocks SMTP ports), otherwise SMTP.
+const MAIL_TIMEOUT_MS = 15_000;
+
 let transport;
 function mailer() {
   if (transport !== undefined) return transport;
@@ -128,9 +136,28 @@ function mailer() {
         port: Number(process.env.SMTP_PORT || 587),
         secure: Number(process.env.SMTP_PORT) === 465,
         auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+        connectionTimeout: MAIL_TIMEOUT_MS,
+        greetingTimeout: MAIL_TIMEOUT_MS,
+        socketTimeout: MAIL_TIMEOUT_MS,
       })
     : null;
   return transport;
+}
+
+/** "Kindred <me@site.com>" or "me@site.com" → { name, email } */
+function parseSender(from) {
+  const m = String(from || '').trim().match(/^"?([^"<]*?)"?\s*<([^>]+)>$/);
+  return m ? { name: m[1] || 'Kindred', email: m[2].trim() } : { name: 'Kindred', email: String(from || '').trim() };
+}
+
+async function sendWithBrevo({ to, subject, text, html }) {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY.trim(), 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: parseSender(process.env.MAIL_FROM || process.env.SMTP_USER), to: [{ email: to }], subject, textContent: text, htmlContent: html }),
+    signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`Brevo ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
 async function sendOtpMail(email, purpose, code) {
@@ -147,18 +174,21 @@ async function sendOtpMail(email, purpose, code) {
   if (process.env.OTP_DEV_LOG === '1' && process.env.NODE_ENV !== 'production') {
     console.warn(`[otp] DEV_LOG code for ${email} (${purpose}): ${code}`);
   }
-  const t = mailer();
-  if (!t) {
+  const brevo = !!process.env.BREVO_API_KEY;
+  const t = brevo ? null : mailer();
+  if (!brevo && !t) {
     if (process.env.NODE_ENV === 'production') throw new Error('Email service is not configured');
     console.warn(`[otp] SMTP not configured — DEV ONLY code for ${email} (${purpose}): ${code}`);
     return;
   }
   try {
-    await t.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to: email, subject, text: `Your code to ${what}: ${code} (valid ${OTP_MINUTES} min)`, html });
-    console.log(`[otp] sent ${purpose} code to ${email}`);
+    const mail = { to: email, subject, text: `Your code to ${what}: ${code} (valid ${OTP_MINUTES} min)`, html };
+    if (brevo) await sendWithBrevo(mail);
+    else await t.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, ...mail });
+    console.log(`[otp] sent ${purpose} code to ${email} via ${brevo ? 'Brevo' : 'SMTP'}`);
   } catch (err) {
     console.error('[otp] mail send failed:', err.message);
-    throw new Error('Could not send the code email. Please try again shortly.');
+    throw Object.assign(new Error('Could not send the code email. Please try again shortly.'), { status: 503, expose: true });
   }
 }
 
