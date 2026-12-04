@@ -1,0 +1,17 @@
+{
+  "name": "kindred",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install && npm --prefix backend install && npm --prefix web install && npm --prefix mobile install",
+    "backend": "npm --prefix backend run dev",
+    "web": "npm --prefix web run dev",
+    "mobile": "npm --prefix mobile start",
+    "dev": "concurrently -n backend,web -c blue,green \"npm --prefix backend run dev\" \"npm --prefix web run dev\"",
+    "dev:all": "concurrently -n backend,web,mobile -c blue,green,magenta \"npm --prefix backend run dev\" \"npm --prefix web run dev\" \"npm --prefix mobile start\"",
+    "build:web": "npm --prefix web run build",
+    "start": "npm --prefix backend start"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
