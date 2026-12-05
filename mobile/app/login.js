@@ -206,6 +206,7 @@ export default function Login() {
             <View style={{ gap: 16 }}>
               <OtpBoxes value={code} onChange={setCode} onDone={mode === 'verify' ? verify : undefined} />
               {mode === 'reset' && <Input icon={Lock} placeholder="New password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" hint="At least 8 characters, with a letter and a number" />}
+              <Text style={[T.small, { textAlign: 'center' }]}>Can't find the email? Check your Spam folder too.</Text>
               <Text style={[T.muted, { textAlign: 'center' }]}>
                 Didn't get it?{' '}
                 {cooldown ? (

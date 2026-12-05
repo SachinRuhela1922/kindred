@@ -256,6 +256,7 @@ export default function Login() {
                     {busy && <Loader2 className="animate-spin" />}
                     {mode === 'reset' ? 'Reset password' : 'Verify & continue'}
                   </Button>
+                  <p className="text-center text-xs text-muted-foreground">Can't find the email? Check your Spam folder too.</p>
                   <p className="text-center text-sm text-muted-foreground">
                     Didn't get it?{' '}
                     <button disabled={cooldown > 0 || busy} onClick={resend} className="font-semibold text-primary disabled:text-muted-foreground">

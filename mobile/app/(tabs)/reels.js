@@ -27,7 +27,8 @@ async function shareReel(r) {
 }
 
 const PAGE = 10; // reels per request
-const AHEAD = 4; // start loading the next page when this many are left (i.e. at the 7th of 10)
+const AHEAD = 5; // start loading the next page when this many are left (i.e. at the 6th of 10)
+const PRELOAD = 2; // videos buffered after the one on screen
 const newSeed = () => Math.random().toString(36).slice(2, 10);
 
 const compact = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n));
@@ -63,7 +64,8 @@ function Author({ r }) {
 
 /** One full-screen reel. Mounted for the reel on screen and its neighbours, so the next one is already loading. */
 const Reel = memo(function Reel({ r, active, height, muted, onToggleMute, onLike, onDelete }) {
-  const player = useVideoPlayer(mediaUrl(r.url), (p) => {
+  // useCaching keeps watched/buffered videos on the phone, so they don't download twice
+  const player = useVideoPlayer({ uri: mediaUrl(r.url), useCaching: true }, (p) => {
     p.loop = true;
     p.muted = muted;
   });
@@ -203,7 +205,7 @@ export default function Reels() {
   const [hasMore, setHasMore] = useState(false);
   const [height, setHeight] = useState(0);
   const [index, setIndex] = useState(0);
-  const [focused, setFocused] = useState(true);
+  const [focused, setFocused] = useState(false); // the tab is preloaded in the background
   const [appActive, setAppActive] = useState(true);
   const [muted, setMuted] = useState(false);
   const [fresh, setFresh] = useState(0); // new reels posted since we loaded
@@ -226,6 +228,9 @@ export default function Reels() {
     nextSkip.current = r.next ?? nextSkip.current + PAGE;
     setReels((old) => (fresh ? r.reels : [...(old || []), ...r.reels.filter((x) => !old?.some((o) => o.id === x.id))]));
     setHasMore(r.hasMore);
+    // All posters of this page up front, so a quick swipe never lands on a black screen
+    const posters = r.reels.map((x) => x.thumb && mediaUrl(x.thumb)).filter(Boolean);
+    if (posters.length) Image.prefetch(posters, 'memory-disk').catch(() => {});
   }, []);
   useEffect(() => {
     load().catch(() => setReels([]));
@@ -349,7 +354,7 @@ export default function Reels() {
           data={reels}
           keyExtractor={(r) => r.id}
           renderItem={({ item, index: i }) =>
-            Math.abs(i - index) <= 1 ? <Reel r={item} active={playing && i === index} height={height} muted={muted} onToggleMute={toggleMute} onLike={like} onDelete={remove} /> : <View style={{ height, backgroundColor: '#000' }} />
+            i >= index - 1 && i <= index + PRELOAD ? <Reel r={item} active={playing && i === index} height={height} muted={muted} onToggleMute={toggleMute} onLike={like} onDelete={remove} /> : <View style={{ height, backgroundColor: '#000' }} />
           }
           extraData={`${index}:${playing}:${muted}`}
           pagingEnabled
@@ -360,9 +365,9 @@ export default function Reels() {
           onMomentumScrollEnd={onScrollEnd}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-          windowSize={3}
-          initialNumToRender={2}
-          maxToRenderPerBatch={2}
+          windowSize={5}
+          initialNumToRender={3}
+          maxToRenderPerBatch={3}
         />
       )}
       {reels?.length > 0 && (

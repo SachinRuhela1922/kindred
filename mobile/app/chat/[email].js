@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ban, Check, CheckCheck, ChevronLeft, Clock, Flag, HeartCrack, ImagePlus, MoreVertical, Phone, PhoneMissed, SendHorizontal, User, Video } from 'lucide-react-native';
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, mediaUrl, uploadPhoto } from '../../src/api';
 import { useCalls } from '../../src/calls';
@@ -12,7 +13,7 @@ import Gate from '../../src/components/Gate';
 import { blockPerson, ReportSheet } from '../../src/components/Profile';
 import { ActionSheet, Avatar, Chip, IconButton, Loader, Screen, VerifiedBadge, tap } from '../../src/components/ui';
 import { dayLabel, duration, ICEBREAKERS, lastSeenText, timeShort } from '../../src/format';
-import { readOffline, saveOffline } from '../../src/offline';
+import { peekOffline, readOffline, saveOffline } from '../../src/offline';
 import { useSession } from '../../src/session';
 import { C, GRAD, R, T } from '../../src/theme';
 
@@ -82,10 +83,22 @@ function Chat() {
   const { email: me, socket, online, setOpenChat, markRead, refreshCounts, toast } = useSession();
   const { startCall } = useCalls();
   const insets = useSafeAreaInsets();
-  const [person, setPerson] = useState(null);
-  const [relation, setRelation] = useState(null);
-  const [msgs, setMsgs] = useState(null); // newest first (inverted list)
-  const [hasMore, setHasMore] = useState(false);
+  // What's saved on the phone, read once before the first frame
+  const [saved0] = useState(() => {
+    const profilePath = '/profiles/' + encodeURIComponent(other);
+    const p = peekOffline(profilePath) || { profile: peekOffline('/matches')?.matches.find((m) => m.profile.email === other)?.profile };
+    const chat = peekOffline('/messages?with=' + encodeURIComponent(other));
+    const box = peekOffline('outbox:' + other);
+    return { person: p.profile || null, relation: p.relation || null, msgs: chat ? withOutbox(chat.messages.slice().reverse(), Array.isArray(box) ? box : []) : null, hasMore: !!chat?.hasMore };
+  });
+  const [person, setPerson] = useState(saved0.person);
+  const [relation, setRelation] = useState(saved0.relation);
+  const [msgs, setMsgs] = useState(saved0.msgs); // newest first (inverted list)
+  const [hasMore, setHasMore] = useState(saved0.hasMore);
+  // Lift the composer by exactly the keyboard's height (KeyboardAvoidingView left it floating on Android)
+  const keyboard = useAnimatedKeyboard({ isStatusBarTranslucentAndroid: true, isNavigationBarTranslucentAndroid: true });
+  const bottomInset = insets.bottom;
+  const keyboardStyle = useAnimatedStyle(() => ({ paddingBottom: keyboard.height.value > 0 ? Math.max(keyboard.height.value - bottomInset + 8, 0) : 0 }), [bottomInset]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [text, setText] = useState('');
   const [typing, setTyping] = useState(false);
@@ -343,7 +356,7 @@ function Chat() {
         <IconButton icon={MoreVertical} size={40} bg="transparent" onPress={() => setMenu(true)} />
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }} keyboardVerticalOffset={0}>
+      <Animated.View style={[{ flex: 1 }, keyboardStyle]}>
         {!msgs || (!person && !msgs.length) ? (
           <Loader />
         ) : (
@@ -404,7 +417,7 @@ function Chat() {
             </Pressable>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </Animated.View>
 
       <ActionSheet
         visible={menu}

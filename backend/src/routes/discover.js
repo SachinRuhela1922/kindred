@@ -14,17 +14,15 @@ function genderFilter(me) {
   return f;
 }
 
-/** People hidden from me in discovery: me, anyone I already swiped, matches, blocks. */
+/** People hidden from me in discovery: me, anyone I liked, matches, blocks. (Passed people come back, see below.) */
 async function seenSet(me) {
-  const [likes, passes, matches, blocked] = await Promise.all([
+  const [likes, matches, blocked] = await Promise.all([
     Like.find({ from: me }, { to: 1 }).lean(),
-    Pass.find({ from: me }, { to: 1 }).lean(),
     Match.find({ $or: [{ a: me }, { b: me }] }, { a: 1, b: 1 }).lean(),
     blockedSet(me),
   ]);
   const s = new Set([me, ...blocked]);
   likes.forEach((l) => s.add(l.to));
-  passes.forEach((p) => s.add(p.to));
   matches.forEach((m) => s.add(m.a === me ? m.b : m.a));
   return s;
 }
@@ -46,7 +44,12 @@ router.get(
     const maxKm = Number(q.distance) || me.prefs?.maxDistanceKm || 100;
     const verifiedOnly = q.verifiedOnly != null ? q.verifiedOnly === 'true' : !!me.prefs?.verifiedOnly;
 
-    const [hide, likesToMe] = await Promise.all([seenSet(me.email), Like.find({ to: me.email }, { from: 1, super: 1 }).lean()]);
+    const [hide, likesToMe, passes] = await Promise.all([
+      seenSet(me.email),
+      Like.find({ to: me.email }, { from: 1, super: 1 }).lean(),
+      Pass.find({ from: me.email }, { to: 1 }).lean(),
+    ]);
+    const passed = new Set(passes.map((p) => p.to));
     const likedMe = new Set(likesToMe.map((l) => l.from));
     const superMe = new Set(likesToMe.filter((l) => l.super).map((l) => l.from));
 
@@ -73,11 +76,14 @@ router.get(
       const { score, shared } = compatibility(me, p);
       return {
         p,
-        rank: (isBoosted(p) ? 1000 : 0) + (superMe.has(p.email) ? 500 : 0) + score + (isOnline(p.email) ? 5 : 0),
+        again: passed.has(p.email),
+        // A random part reshuffles the deck on every refresh; passed people are fully random
+        rank: passed.has(p.email) ? Math.random() : (isBoosted(p) ? 1000 : 0) + (superMe.has(p.email) ? 500 : 0) + score + (isOnline(p.email) ? 5 : 0) + Math.random() * 30,
         extra: { compatibility: score, sharedInterests: shared, online: isOnline(p.email) && p.privacy?.showOnline !== false, superLikedYou: superMe.has(p.email), boosted: isBoosted(p) },
       };
     });
-    scored.sort((a, b) => b.rank - a.rank);
+    // New people first, then the ones passed earlier
+    scored.sort((a, b) => a.again - b.again || b.rank - a.rank);
     res.json({ profiles: scored.slice(0, 60).map((x) => publicProfile(x.p, me, x.extra)) });
   })
 );

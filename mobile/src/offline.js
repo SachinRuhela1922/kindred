@@ -72,6 +72,27 @@ export function saveOffline(path, data) {
   } catch {}
 }
 
+/** Same as readOffline but immediate, so a screen can draw saved data on its very first frame. */
+export function peekOffline(path) {
+  if (!user) return null;
+  const key = fullKey(path);
+  if (mem.has(key)) return mem.get(key);
+  try {
+    let text = null;
+    if (web) text = localStorage.getItem('kindred-offline:' + key);
+    else {
+      const f = new File(folder(), fileName(key));
+      if (f.exists) text = f.textSync();
+    }
+    const saved = text && JSON.parse(text);
+    if (!saved || saved.key !== key) return null;
+    mem.set(key, saved.data);
+    return saved.data;
+  } catch {
+    return null;
+  }
+}
+
 /** The saved data for a path, or null. */
 export async function readOffline(path) {
   if (!user) return null;

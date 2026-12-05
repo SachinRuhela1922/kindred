@@ -113,6 +113,7 @@ export default function Discover() {
 
   const load = useCallback(async () => {
     setDeck(null);
+    swiped.current.clear(); // a refresh brings passed people back
     try {
       const r = await api(query());
       setDeck(r.profiles.map((p) => ({ ...p, _k: p.email })));
@@ -206,9 +207,10 @@ export default function Discover() {
       <View style={styles.header}>
         <Logo size={26} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <IconButton icon={Search} size={42} onPress={() => router.push('/search')} />
-          <IconButton icon={SlidersHorizontal} size={42} onPress={() => setFiltersOpen(true)} />
-          <IconButton icon={Bell} size={42} badge={notifUnread > 0} onPress={() => router.push('/notifications')} />
+          <IconButton icon={RotateCcw} size={38} onPress={load} />
+          <IconButton icon={Search} size={38} onPress={() => router.push('/search')} />
+          <IconButton icon={SlidersHorizontal} size={38} onPress={() => setFiltersOpen(true)} />
+          <IconButton icon={Bell} size={38} badge={notifUnread > 0} onPress={() => router.push('/notifications')} />
         </View>
       </View>
 

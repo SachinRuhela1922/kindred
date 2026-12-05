@@ -71,7 +71,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: icons.discover }} />
         <Tabs.Screen
           name="reels"
-          options={{ title: 'Reels', tabBarIcon: icons.reels, tabBarStyle: dark, tabBarActiveTintColor: C.white, tabBarInactiveTintColor: '#6b6b76', sceneStyle: { backgroundColor: '#000' } }}
+          options={{ title: 'Reels', lazy: false, tabBarIcon: icons.reels, tabBarStyle: dark, tabBarActiveTintColor: C.white, tabBarInactiveTintColor: '#6b6b76', sceneStyle: { backgroundColor: '#000' } }}
         />
         <Tabs.Screen name="likes" options={{ title: 'Likes', tabBarIcon: likesIcon }} />
         <Tabs.Screen name="chats" options={{ title: 'Chats', tabBarIcon: chatsIcon }} />
