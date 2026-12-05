@@ -10,6 +10,7 @@ import userRoutes from './routes/user.js';
 import adminRoutes from './routes/admin.js';
 import authRoutes from './routes/auth.js';
 import { initRealtime } from './realtime.js';
+import { takeOutboxMail } from './auth.js';
 import { UPLOAD_DIR } from './upload.js';
 import { migrateLegacyRequests } from './migrate.js';
 
@@ -39,7 +40,7 @@ app.use(
 // Request log: method, path, status, user, time — so failed uploads/saves are visible
 app.use((req, res, next) => {
   const t = Date.now();
-  const url = req.originalUrl.split('?')[0]; // req.path gets rewritten by mounted routers
+  const url = req.originalUrl.split('?')[0].replace(/(mail-outbox\/).+/, '$1…'); // req.path gets rewritten by mounted routers
   res.on('finish', () => {
     if (!url.startsWith('/api')) return;
     const who = req.me || (url.startsWith('/api/admin') ? 'admin' : url.startsWith('/api/auth') ? (typeof req.body?.email === 'string' ? req.body.email.slice(0, 60) : 'auth') : '-');
@@ -60,6 +61,12 @@ app.use((_req, res, next) => {
 
 app.use(express.json({ limit: '200kb' }));
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
+// The mail relay (mail-script.gs) collects a pending OTP mail here: random id, readable once
+app.get('/api/mail-outbox/:id', (req, res) => {
+  const mail = takeOutboxMail(req.params.id);
+  if (!mail) return res.status(404).json({ error: 'Not found' });
+  res.set('cache-control', 'no-store').json(mail);
+});
 
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 app.use('/api/admin', adminRoutes);

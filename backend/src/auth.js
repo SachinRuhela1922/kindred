@@ -124,7 +124,8 @@ export async function checkOtp(email, purpose, code) {
 }
 
 // ---------- Email ----------
-// Brevo's HTTPS API when BREVO_API_KEY is set (Render's free plan blocks SMTP ports), otherwise SMTP.
+// Render's free plan blocks SMTP ports, so production mail goes over HTTPS: a Gmail Apps Script web app
+// (MAIL_SCRIPT_URL, see backend/mail-script.gs) or else Brevo (BREVO_API_KEY). SMTP is the local fallback.
 const MAIL_TIMEOUT_MS = 15_000;
 
 let transport;
@@ -160,6 +161,35 @@ async function sendWithBrevo({ to, subject, text, html }) {
   if (!res.ok) throw new Error(`Brevo ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
+// The Apps Script relay needs no shared secret: we hand it a random one-time id, and it collects the
+// mail for that id from this server (a fixed URL inside the script). Nobody else can make it send anything.
+const outbox = new Map();
+export function takeOutboxMail(id) {
+  const mail = outbox.get(id);
+  outbox.delete(id);
+  return mail || null;
+}
+
+async function sendWithScript(mail) {
+  const id = crypto.randomBytes(32).toString('base64url');
+  outbox.set(id, mail);
+  try {
+    const res = await fetch(process.env.MAIL_SCRIPT_URL.trim(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id }),
+      signal: AbortSignal.timeout(MAIL_TIMEOUT_MS * 2),
+    });
+    // Apps Script answers 200 even for failures (and with an HTML page if access is wrong), so check the body
+    const body = await res.text();
+    let reply;
+    try { reply = JSON.parse(body); } catch { /* not JSON */ }
+    if (!res.ok || !reply?.ok) throw new Error(`Mail script ${res.status}: ${reply?.error || 'unexpected response'}`);
+  } finally {
+    outbox.delete(id);
+  }
+}
+
 async function sendOtpMail(email, purpose, code) {
   const what = purpose === 'verify' ? 'verify your email' : 'reset your password';
   const subject = purpose === 'verify' ? `Kindred verification code: ${code}` : `Kindred password reset code: ${code}`;
@@ -174,18 +204,18 @@ async function sendOtpMail(email, purpose, code) {
   if (process.env.OTP_DEV_LOG === '1' && process.env.NODE_ENV !== 'production') {
     console.warn(`[otp] DEV_LOG code for ${email} (${purpose}): ${code}`);
   }
-  const brevo = !!process.env.BREVO_API_KEY;
-  const t = brevo ? null : mailer();
-  if (!brevo && !t) {
+  const https = process.env.MAIL_SCRIPT_URL ? ['Gmail script', sendWithScript] : process.env.BREVO_API_KEY ? ['Brevo', sendWithBrevo] : null;
+  const t = https ? null : mailer();
+  if (!https && !t) {
     if (process.env.NODE_ENV === 'production') throw new Error('Email service is not configured');
     console.warn(`[otp] SMTP not configured — DEV ONLY code for ${email} (${purpose}): ${code}`);
     return;
   }
   try {
     const mail = { to: email, subject, text: `Your code to ${what}: ${code} (valid ${OTP_MINUTES} min)`, html };
-    if (brevo) await sendWithBrevo(mail);
+    if (https) await https[1](mail);
     else await t.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, ...mail });
-    console.log(`[otp] sent ${purpose} code to ${email} via ${brevo ? 'Brevo' : 'SMTP'}`);
+    console.log(`[otp] sent ${purpose} code to ${email} via ${https ? https[0] : 'SMTP'}`);
   } catch (err) {
     console.error('[otp] mail send failed:', err.message);
     throw Object.assign(new Error('Could not send the code email. Please try again shortly.'), { status: 503, expose: true });
