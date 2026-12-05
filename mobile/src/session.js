@@ -116,7 +116,7 @@ export function SessionProvider({ children }) {
     if (email) loadProfile();
   }, [email, loadProfile]);
 
-  /** After OTP verify / password login: the server hands us a session token. */
+  /** After signup / login: the server hands us a session token. */
   const login = async (token, e) => {
     await storage.set(token, e);
     setApiToken(token);

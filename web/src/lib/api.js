@@ -49,7 +49,7 @@ export async function api(path, opts = {}) {
   }
 }
 
-/** Public auth endpoints (signup / verify / login / forgot / reset) */
+/** Public auth endpoints (signup / login) */
 export const authApi = (path, body) => request('/api/auth' + path, { method: 'POST', body });
 
 export const adminApi = (path, opts = {}) =>

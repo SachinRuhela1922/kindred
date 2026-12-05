@@ -66,7 +66,7 @@ export default function ImportExport() {
               </Button>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">Required columns: email, name, age, gender, photos. Imported people sign in with “Forgot password” (they get an email code).</p>
+          <p className="text-xs text-muted-foreground">Required columns: email, name, age, gender, photos. Imported people claim their profile by signing up with the same email.</p>
           <div className="flex gap-2">
             <Button variant="outline" disabled={!file || busy} onClick={() => run(true)}>
               {busy && <Loader2 className="animate-spin" />} Check file

@@ -220,7 +220,7 @@ const accountSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true }, // scrypt$salt$hash
-    emailVerified: { type: Boolean, default: false },
+    emailVerified: { type: Boolean, default: false }, // legacy name: true once the account can log in
     pushTokens: { type: [String], default: [] }, // Expo push tokens (dev/production builds)
     lastLoginAt: Date,
   },
@@ -237,18 +237,6 @@ const sessionSchema = new Schema(
   { timestamps: true }
 );
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-
-const otpSchema = new Schema(
-  {
-    email: { type: String, required: true, index: true },
-    purpose: { type: String, enum: ['verify', 'reset'], required: true },
-    codeHash: { type: String, required: true },
-    attempts: { type: Number, default: 0 },
-    expiresAt: { type: Date, required: true },
-  },
-  { timestamps: true }
-);
-otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 // Separate "dating_*" collections so the old app's data is never touched
 const model = (name, schema, coll) => mongoose.model(name, schema, coll);
@@ -269,7 +257,6 @@ export const Ticket = model('DatingTicket', ticketSchema, 'dating_tickets');
 export const Notification = model('DatingNotification', notificationSchema, 'dating_notifications');
 export const Account = model('DatingAccount', accountSchema, 'dating_accounts');
 export const Session = model('DatingSession', sessionSchema, 'dating_sessions');
-export const Otp = model('DatingOtp', otpSchema, 'dating_otps');
 
 // ---------- Shared helpers ----------
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

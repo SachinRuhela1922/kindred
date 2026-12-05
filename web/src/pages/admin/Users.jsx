@@ -42,7 +42,7 @@ function UserDetail({ email, onClose }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {u.banned && <Badge variant="destructive">Banned</Badge>}
-              <Badge variant={u.emailVerified ? 'success' : 'warning'}>{u.emailVerified ? 'Email verified' : 'Email not verified'}</Badge>
+              <Badge variant={u.emailVerified ? 'success' : 'warning'}>{u.emailVerified ? 'Has logged in' : 'No login yet'}</Badge>
               <Badge variant="secondary">{u.online ? 'Online' : 'Offline'}</Badge>
               <Badge variant="secondary">Photo verification: {u.verificationStatus}</Badge>
               {u.privacy?.incognito && <Badge variant="secondary">Incognito</Badge>}

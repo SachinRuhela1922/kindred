@@ -149,7 +149,7 @@ async function rehost(url, email) {
 
 /**
  * Imports profiles from CSV text. mode: "create" (skip existing) | "upsert" (update existing).
- * Imported users have no password: they sign in via "Forgot password" (OTP proves the email).
+ * Imported users have no password: they claim the profile by signing up with the same email.
  */
 export async function importCsv(text, { mode = 'create', dryRun = false } = {}) {
   let rows;

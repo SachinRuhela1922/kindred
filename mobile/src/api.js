@@ -121,7 +121,7 @@ export async function api(path, { method = 'GET', body, auth = true, timeout } =
   return data;
 }
 
-/** Public auth endpoints: signup / verify / login / resend / forgot / reset / logout */
+/** Public auth endpoints: signup / login / logout */
 // 75 s leaves room for the free server to wake up (~50 s) without spinning forever
 export const authApi = (path, body) => api('/auth' + path, { method: 'POST', body, auth: path === '/logout' || path === '/push-token', timeout: 75000 });
 

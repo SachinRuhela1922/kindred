@@ -4,7 +4,7 @@ A dating app: Express + Socket.io backend, React (Vite) web app with an admin pa
 
 | Folder | What |
 | --- | --- |
-| `backend/` | REST API, realtime chat/calls (Socket.io), MongoDB, Cloudinary uploads, email OTP |
+| `backend/` | REST API, realtime chat/calls (Socket.io), MongoDB, Cloudinary uploads, email + password login |
 | `web/` | User web app + admin panel at `/admin` |
 | `mobile/` | Expo SDK 58 app (expo-router) |
 
@@ -17,7 +17,7 @@ cd web && npm install && cd ..
 cd mobile && npm install && cd ..
 ```
 
-Copy `backend/.env.example` to `backend/.env` and fill in MongoDB, Cloudinary, SMTP and the admin password.
+Copy `backend/.env.example` to `backend/.env` and fill in MongoDB, Cloudinary and the admin password.
 `mobile/.env` is optional (only for a hosted backend).
 
 ## Run
